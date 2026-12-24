@@ -8,7 +8,7 @@ from PIL import Image
 
 st.set_page_config(
     page_title="Club de estudio de Miku",
-    page_icon="assets/miku.ico" if os.path.exists("assets/miku.ico") else "🎧",
+    page_icon="miku.ico" if os.path.exists("miku.ico") else "🎧",
     layout="wide",
 )
 
