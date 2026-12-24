@@ -113,14 +113,14 @@ with tab_chat:
     avatar_pj = obtener_avatar(PERSONAJES[personaje_activo]["avatar"])
 
     for msg in mensajes:
-        avatar = avatar_pj if msg["role"] == "assistant" else obtener_avatar("assets/angel_avatar.png")
+        avatar = avatar_pj if msg["role"] == "assistant" else obtener_avatar("angel_avatar.png")
         with st.chat_message(msg["role"], avatar=avatar):
             st.markdown(msg["content"])
 
     pregunta = st.chat_input(f"Escribe tu pregunta para {personaje_activo}...")
     if pregunta:
         mensajes.append({"role": "user", "content": pregunta})
-        with st.chat_message("user", avatar=obtener_avatar("assets/angel_avatar.png")):
+        with st.chat_message("user", avatar=obtener_avatar("angel_avatar.png")):
             st.markdown(pregunta)
 
         with st.spinner(f"{personaje_activo} está pensando..."):
@@ -140,20 +140,18 @@ with tab_img:
         else:
             with st.spinner("Generando imagen..."):
                 try:
-                    res = client.models.generate_images(
-                        model="imagen-3.0-generate-002",
-                        prompt=prompt_img,
-                        config=types.GenerateImagesConfig(number_of_images=1),
+                    res = client.models.generate_content(
+                        model="gemini-2.5-flash-image",
+                        contents=prompt_img,
+                        config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
                     )
-                    img_bytes = res.generated_images[0].image.image_bytes
-                    imagen = Image.open(io.BytesIO(img_bytes))
-                    st.image(imagen, caption=prompt_img, use_container_width=True)
-                    st.download_button(
-                        "Descargar PNG",
-                        data=img_bytes,
-                        file_name="miku_club_imagen.png",
-                        mime="image/png",
-                    )
+                    img_bytes = None
+                    for part in res.candidates[0].content.parts:
+                        if getattr(part, "inline_data", None):
+                            img_bytes = part.inline_data.data
+                            break         
+                    if not img_bytes:    
+                        raise RuntimeError("La respuesta no incluyó datos de imagen.")
                 except Exception as e:
                     st.error(f"No se pudo generar la imagen en este entorno/plan: {e}")
 
