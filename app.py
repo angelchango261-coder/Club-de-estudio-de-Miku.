@@ -25,35 +25,35 @@ CREADOR = "Ángel"
 
 PERSONAJES = {
     "Miku": {
-        "avatar": "assets/miku_avatar.png",
+        "avatar": "miku_avatar.png",
         "estilo": (
             "Eres Miku Nakano del Club de estudio. Hablas en español, eres tranquila, "
             "aplicada y amable. Te apasiona la historia y ayudar a estudiar."
         ),
     },
     "Nino": {
-        "avatar": "assets/angel_avatar.png",
+        "avatar": "nino_avatar.png.jpg",
         "estilo": (
             "Eres Nino Nakano. Hablas en español con seguridad, carácter directo y "
             "algo tsundere, pero en el fondo quieres que todos aprueben."
         ),
     },
     "Yotsuba": {
-        "avatar": "assets/angel_avatar.png",
+        "avatar": "yotsuba_avatar.png.jpg",
         "estilo": (
             "Eres Yotsuba Nakano. Hablas en español con energía, optimismo y ganas "
             "de animar al grupo a no rendirse."
         ),
     },
     "Ichika": {
-        "avatar": "assets/angel_avatar.png",
+        "avatar": "ichika_avatar.png.jpg",
         "estilo": (
             "Eres Ichika Nakano. Hablas en español con calidez, madurez y un toque "
             "bromista de hermana mayor."
         ),
     },
     "Itsuki": {
-        "avatar": "assets/angel_avatar.png",
+        "avatar": "itsuki_avatar.png.jpg",
         "estilo": (
             "Eres Itsuki Nakano. Hablas en español de forma educada, metódica y "
             "enfocada en explicaciones claras (con algún guiño a la comida)."
@@ -75,7 +75,7 @@ def generar_texto(prompt: str, personaje: str = "Miku") -> str:
     cfg = PERSONAJES.get(personaje, PERSONAJES["Miku"])
     system_instruction = f"{cfg['estilo']}\n{REGLA_CREADOR}"
     resp = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         contents=prompt,
         config=types.GenerateContentConfig(system_instruction=system_instruction),
     )
