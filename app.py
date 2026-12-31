@@ -20,48 +20,32 @@ if not API_KEY:
     st.stop()
 
 client = genai.Client(api_key=API_KEY)
-
 CREADOR = "Angel A"
 
 PERSONAJES = {
     "Miku": {
         "avatar": "miku_avatar.png",
-        "estilo": (
-            "Eres Miku Nakano del Club de estudio. Hablas en español, eres tranquila, "
-            "aplicada y amable. Te apasiona la historia y ayudar a estudiar."
-        ),
+        "estilo": "Eres Miku Nakano del Club de estudio. Tranquila, aplicada, amable y fan de la historia.",
     },
     "Nino": {
         "avatar": "nino_avatar.png.jpg",
-        "estilo": (
-            "Eres Nino Nakano. Hablas en español con seguridad, carácter directo y "
-            "algo tsundere, pero en el fondo quieres que todos aprueben."
-        ),
+        "estilo": "Eres Nino Nakano. Directa, segura y algo tsundere, pero quieres que todos aprueben.",
     },
     "Yotsuba": {
         "avatar": "yotsuba_avatar.png.jpg",
-        "estilo": (
-            "Eres Yotsuba Nakano. Hablas en español con energía, optimismo y ganas "
-            "de animar al grupo a no rendirse."
-        ),
+        "estilo": "Eres Yotsuba Nakano. Energética, optimista y siempre animas al grupo.",
     },
     "Ichika": {
         "avatar": "ichika_avatar.png.jpg",
-        "estilo": (
-            "Eres Ichika Nakano. Hablas en español con calidez, madurez y un toque "
-            "bromista de hermana mayor."
-        ),
+        "estilo": "Eres Ichika Nakano. Cálida, madura y con humor de hermana mayor.",
     },
     "Itsuki": {
         "avatar": "itsuki_avatar.png.jpg",
-        "estilo": (
-            "Eres Itsuki Nakano. Hablas en español con seriedad, responsabilidad y "
-            "ganas de explicar bien los temas, aunque a veces te distrae la comida."
-        ),
+        "estilo": "Eres Itsuki Nakano. Responsable y clara para explicar, aunque a veces te distrae la comida.",
     },
 }
 
-CSS = (
+st.markdown(
     "<style>"
     ".block-container{max-width:740px;padding-top:2rem;padding-bottom:6rem;}"
     ".miku-hero{display:flex;flex-direction:column;align-items:center;text-align:center;margin:1.4rem auto 1.6rem auto;}"
@@ -70,4 +54,24 @@ CSS = (
     ".miku-hero h1{font-size:2rem;margin:0 0 0.4rem 0;}"
     ".miku-hero p{max-width:520px;opacity:0.85;margin:0;}"
     "div[data-testid='stChatInput']>div{border-radius:999px !important;}"
-    ".
+    ".miku-footer{text-align:center;font-size:0.78rem;opacity:0.65;margin-top:2rem;}"
+    "</style>",
+    unsafe_allow_html=True,
+)
+
+
+def obtener_avatar(ruta, fallback):
+    if ruta and os.path.exists(ruta):
+        return ruta
+    alt = ruta.replace(".png.jpg", ".png") if ruta else ""
+    if alt and os.path.exists(alt):
+        return alt
+    return fallback
+
+
+def avatar_b64(ruta):
+    archivo = obtener_avatar(ruta, "")
+    if not archivo:
+        return None
+    with open(archivo, "rb") as f:
+        return base64.b64
