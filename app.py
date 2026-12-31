@@ -60,11 +60,47 @@ PERSONAJES = {
     },
 }
 
-st.markdown(
-    """
-    <style>
-        .block-container {
-            max-width: 740px;
-            padding-top: 2rem;
-            padding-bottom: 6rem;
-        }
+CSS = (
+    "<style>"
+    ".block-container{max-width:740px;padding-top:2rem;padding-bottom:6rem;}"
+    ".miku-hero{display:flex;flex-direction:column;align-items:center;text-align:center;margin:1.4rem auto 1.6rem auto;}"
+    ".miku-hero img{width:124px;height:124px;border-radius:50%;object-fit:cover;object-position:center 20%;"
+    "border:3px solid #1d4ed8;box-shadow:0 8px 24px rgba(15,23,42,0.08);margin-bottom:0.95rem;}"
+    ".miku-hero h1{font-size:2rem;color:#0f172a;margin:0 0 0.4rem 0;}"
+    ".miku-hero p{max-width:520px;color:#475569;margin:0;}"
+    "div[data-testid='stChatInput']>div{border-radius:999px !important;}"
+    ".miku-footer{text-align:center;font-size:0.78rem;color:#64748b;margin-top:2rem;}"
+    "</style>"
+)
+st.markdown(CSS, unsafe_allow_html=True)
+
+
+def obtener_avatar(ruta, fallback):
+    if ruta and os.path.exists(ruta):
+        return ruta
+    alternativa = ruta.replace(".png.jpg", ".png") if ruta else ""
+    if alternativa and os.path.exists(alternativa):
+        return alternativa
+    return fallback
+
+
+def avatar_b64(ruta):
+    archivo = obtener_avatar(ruta, "")
+    if not archivo:
+        return None
+    with open(archivo, "rb") as f:
+        return base64.b64encode(f.read()).decode("utf-8")
+
+
+def generar_imagen_con_respaldo(prompt_img):
+    modelos_imagen = [
+        "gemini-2.5-flash-image",
+        "gemini-2.0-flash-preview-image-generation",
+    ]
+    ultimo_error = None
+    for modelo in modelos_imagen:
+        try:
+            res = client.models.generate_content(
+                model=modelo,
+                contents=prompt_img,
+                config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
