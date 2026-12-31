@@ -104,3 +104,26 @@ def generar_imagen_con_respaldo(prompt_img):
                 model=modelo,
                 contents=prompt_img,
                 config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
+            )
+            candidatos = getattr(res, "candidates", None) or []
+            for cand in candidatos:
+                content = getattr(cand, "content", None)
+                for parte in getattr(content, "parts", None) or []:
+                    inline = getattr(parte, "inline_data", None)
+                    if inline and getattr(inline, "data", None):
+                        return Image.open(io.BytesIO(inline.data)), modelo, None
+        except Exception as e:
+            ultimo_error = str(e)
+    return None, None, ultimo_error
+
+
+if "personaje" not in st.session_state:
+    st.session_state.personaje = "Miku"
+if "mensajes" not in st.session_state:
+    st.session_state.mensajes = []
+if "prompt_pendiente" not in st.session_state:
+    st.session_state.prompt_pendiente = None
+
+with st.sidebar:
+    st.subheader("Club de estudio")
+    opciones = list
