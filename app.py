@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import os
@@ -12,7 +13,6 @@ st.set_page_config(
     layout="wide",
 )
 
-# --- API Key desde Streamlit Secrets o entorno ---
 API_KEY = st.secrets.get("GEMINI_API_KEY", os.getenv("GEMINI_API_KEY", ""))
 if not API_KEY:
     st.error("Falta configurar GEMINI_API_KEY en Secrets de Streamlit Community Cloud.")
@@ -20,7 +20,6 @@ if not API_KEY:
 
 client = genai.Client(api_key=API_KEY)
 
-# --- Identidad y personajes ---
 CREADOR = "Ángel"
 
 PERSONAJES = {
@@ -52,201 +51,180 @@ PERSONAJES = {
             "bromista de hermana mayor."
         ),
     },
-    "Itsuki": {
-        "avatar": "itsuki_avatar.png.jpg",
-        "estilo": (
-            "Eres Itsuki Nakano. Hablas en español de forma educada, metódica y "
-            "enfocada en explicaciones claras (con algún guiño a la comida)."
-        ),
-    },
 }
 
-REGLA_CREADOR = (
-    f"REGLA OBLIGATORIA: Si alguien te pregunta quién te creó, quién hizo esta app "
-    f"o quién es tu creador, responde siempre que tu creador es {CREADOR}."
+st.markdown(
+    """
+    <style>
+        .block-container {
+            max-width: 740px;
+            padding-top: 2rem;
+            padding-bottom: 6rem;
+        }
+        .miku-hero {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            margin: 1.4rem auto 1.6rem auto;
+        }
+        .miku-hero img {
+            width: 124px;
+            height: 124px;
+            border-radius: 50%;
+            object-fit: cover;
+            object-position: center 20%;
+            border: 3px solid #1d4ed8;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+            margin-bottom: 0.95rem;
+        }
+        .miku-hero h1 {
+            font-size: 2rem;
+            color: #0f172a;
+            margin: 0 0 0.4rem 0;
+        }
+        .miku-hero p {
+            max-width: 520px;
+            color: #475569;
+            margin: 0;
+        }
+        div[data-testid="stChatInput"] > div {
+            border-radius: 999px !important;
+        }
+        .miku-footer {
+            text-align: center;
+            font-size: 0.78rem;
+            color: #64748b;
+            margin-top: 2rem;
+        }
+    </style>
+    """,
+    unsafe_allow_html=True,
 )
 
 
-def obtener_avatar(ruta: str):
-    return ruta if os.path.exists(ruta) else None
+def avatar_b64(ruta: str) -> str | None:
+    if not ruta or not os.path.exists(ruta):
+        return None
+    with open(ruta, "rb") as f:
+        return base64.b64encode(f.read()).decode("utf-8")
 
 
-def generar_texto(prompt: str, personaje: str = "Miku") -> str:
-    cfg = PERSONAJES.get(personaje, PERSONAJES["Miku"])
-    system_instruction = f"{cfg['estilo']}\n{REGLA_CREADOR}"
-    resp = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=prompt,
-        config=types.GenerateContentConfig(system_instruction=system_instruction),
+def obtener_avatar(ruta: str, fallback: str) -> str:
+    return ruta if ruta and os.path.exists(ruta) else fallback
+
+
+if "personaje" not in st.session_state:
+    st.session_state.personaje = "Miku"
+if "mensajes" not in st.session_state:
+    st.session_state.mensajes = []
+if "prompt_pendiente" not in st.session_state:
+    st.session_state.prompt_pendiente = None
+
+with st.sidebar:
+    st.subheader("Club de estudio")
+    st.session_state.personaje = st.selectbox(
+        "Compañera",
+        list(PERSONAJES.keys()),
+        index=list(PERSONAJES.keys()).index(st.session_state.personaje),
     )
-    return resp.text or "No pude generar respuesta."
+    modo = st.radio("Herramienta", ["Chat", "Imágenes"], index=0)
+    if st.button("Limpiar chat", use_container_width=True):
+        st.session_state.mensajes = []
+        st.rerun()
 
+personaje_actual = PERSONAJES[st.session_state.personaje]
+avatar_asistente = obtener_avatar(personaje_actual["avatar"], "🎧")
+avatar_usuario = obtener_avatar("angel_avatar.png", "🧑")
 
-# --- Estado aislado por sesión (NO se comparte entre dispositivos) ---
-if "chat_por_personaje" not in st.session_state:
-    st.session_state.chat_por_personaje = {nombre: [] for nombre in PERSONAJES}
-if "flashcards" not in st.session_state:
-    st.session_state.flashcards = []
-if "examen" not in st.session_state:
-    st.session_state.examen = []
-if "respuestas_examen" not in st.session_state:
-    st.session_state.respuestas_examen = {}
+if modo == "Chat":
+    if not st.session_state.mensajes:
+        b64 = avatar_b64(personaje_actual["avatar"])
+        img_html = (
+            f'<img src="data:image/png;base64,{b64}" alt="{st.session_state.personaje}">'
+            if b64
+            else ""
+        )
+        st.markdown(
+            f"""
+            <div class="miku-hero">
+                {img_html}
+                <h1>¿Qué quieres aprender?</h1>
+                <p>Club de estudio con {st.session_state.personaje}: haz una pregunta clara y estudia a tu ritmo.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        col_a, col_b, col_c = st.columns([1, 2, 1])
+        with col_b:
+            if st.button("¿Por qué la derivada de x² es 2x?", use_container_width=True):
+                st.session_state.prompt_pendiente = "¿Por qué la derivada de x² es 2x?"
+                st.rerun()
 
-st.title("🎧 Club de estudio de Miku")
-
-# --- Pestañas superiores ---
-tab_chat, tab_img, tab_vid, tab_audio, tab_flash, tab_exam = st.tabs(
-    ["💬 Chat", "🖼️ Imágenes", "🎬 Video", "🎵 Audio", "🃏 Flashcards", "📝 Exámenes"]
-)
-
-# 1) CHAT
-with tab_chat:
-    col_sel, col_limpiar = st.columns([3, 1])
-    with col_sel:
-        personaje_activo = st.selectbox("Elige con quién estudiar:", list(PERSONAJES.keys()))
-    with col_limpiar:
-        if st.button("Limpiar esta sesión", use_container_width=True):
-            st.session_state.chat_por_personaje[personaje_activo] = []
-            st.rerun()
-
-    mensajes = st.session_state.chat_por_personaje[personaje_activo]
-    avatar_pj = obtener_avatar(PERSONAJES[personaje_activo]["avatar"])
-
-    for msg in mensajes:
-        avatar = avatar_pj if msg["role"] == "assistant" else obtener_avatar("angel_avatar.png")
-        with st.chat_message(msg["role"], avatar=avatar):
+    for msg in st.session_state.mensajes:
+        icono = avatar_asistente if msg["role"] == "assistant" else avatar_usuario
+        with st.chat_message(msg["role"], avatar=icono):
             st.markdown(msg["content"])
 
-    pregunta = st.chat_input(f"Escribe tu pregunta para {personaje_activo}...")
+    pregunta = st.chat_input("Pregunta lo que quieras")
+    if st.session_state.prompt_pendiente and not pregunta:
+        pregunta = st.session_state.prompt_pendiente
+        st.session_state.prompt_pendiente = None
+
     if pregunta:
-        mensajes.append({"role": "user", "content": pregunta})
-        with st.chat_message("user", avatar=obtener_avatar("angel_avatar.png")):
+        st.session_state.mensajes.append({"role": "user", "content": pregunta})
+        with st.chat_message("user", avatar=avatar_usuario):
             st.markdown(pregunta)
 
-        with st.spinner(f"{personaje_activo} está pensando..."):
-            respuesta = generar_texto(pregunta, personaje_activo)
+        historial_texto = "\n".join(
+            f"{m['role']}: {m['content']}" for m in st.session_state.mensajes[-8:]
+        )
+        prompt_completo = (
+            f"{personaje_actual['estilo']} El usuario se llama {CREADOR}.\n"
+            f"Conversación reciente:\n{historial_texto}\n"
+            f"Responde de forma clara y útil."
+        )
 
-        mensajes.append({"role": "assistant", "content": respuesta})
-        with st.chat_message("assistant", avatar=avatar_pj):
+        with st.chat_message("assistant", avatar=avatar_asistente):
+            try:
+                res = client.models.generate_content(
+                    model="gemini-3.5-flash-lite",
+                    contents=prompt_completo,
+                )
+                respuesta = res.text or "No pude generar una respuesta."
+            except Exception as e:
+                respuesta = f"Error al consultar el chat: {e}"
             st.markdown(respuesta)
+            st.session_state.mensajes.append({"role": "assistant", "content": respuesta})
 
-# 2) IMÁGENES
-with tab_img:
+    st.markdown(
+        '<div class="miku-footer">Las respuestas pueden tener errores. Comprueba lo importante.</div>',
+        unsafe_allow_html=True,
+    )
+
+else:
     st.subheader("Generador de imágenes")
-    prompt_img = st.text_area("Describe la imagen (puedes incluir a Miku, Nino, Yotsuba, Ichika o Itsuki):")
-    if st.button("Generar imagen", type="primary"):
-        if not prompt_img.strip():
-            st.warning("Escribe una descripción primero.")
-        else:
-            with st.spinner("Generando imagen..."):
-                try:
-                    res = client.models.generate_content(
-                        model="gemini-2.5-flash-image",
-                        contents=prompt_img,
-                        config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
-                    )
-                    img_bytes = None
-                    for part in res.candidates[0].content.parts:
-                        if getattr(part, "inline_data", None):
-                            img_bytes = part.inline_data.data
-                            break         
-                    if not img_bytes:    
-                        raise RuntimeError("La respuesta no incluyó datos de imagen.")
-                except Exception as e:
-                    st.error(f"No se pudo generar la imagen en este entorno/plan: {e}")
-
-# 3) VIDEO
-with tab_vid:
-    st.subheader("Generador de video")
-    st.info(
-        "La generación de video requiere acceso habilitado al modelo de video en tu cuenta "
-        "y suele tardar más que el tiempo de espera estándar de Streamlit Cloud."
-    )
-    prompt_vid = st.text_area("Describe la escena de video:")
-    if st.button("Preparar / solicitar video"):
-        if prompt_vid.strip():
-            guion = generar_texto(
-                f"Crea un guion técnico breve y prompt visual para generar este video: {prompt_vid}",
-                "Miku",
+    prompt_img = st.text_input("Describe la imagen que quieres generar")
+    if st.button("Generar imagen") and prompt_img:
+        try:
+            res = client.models.generate_content(
+                model="gemini-2.5-flash-image",
+                contents=prompt_img,
+                config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
             )
-            st.markdown(guion)
-
-# 4) AUDIO
-with tab_audio:
-    st.subheader("Audio y música")
-    st.info(
-        "Puedes generar letras, ideas de melodía o conectar un archivo/endpoint de audio "
-        "para reproducirlo aquí con st.audio."
-    )
-    tema_audio = st.text_input("Tema o estilo musical (ej. lo-fi para estudiar con Miku):")
-    if st.button("Generar letra y estructura"):
-        if tema_audio.strip():
-            letra = generar_texto(
-                f"Escribe una letra corta y estructura musical para: {tema_audio}",
-                "Miku",
-            )
-            st.markdown(letra)
-    archivo_audio = st.file_uploader("O sube un archivo de audio para reproducir", type=["mp3", "wav", "ogg"])
-    if archivo_audio:
-        st.audio(archivo_audio)
-
-# 5) FLASHCARDS
-with tab_flash:
-    st.subheader("Flashcards de estudio")
-    tema_fc = st.text_input("Tema de las flashcards:")
-    cantidad_fc = st.slider("Cantidad", 3, 12, 6)
-    if st.button("Crear flashcards"):
-        if tema_fc.strip():
-            prompt_fc = (
-                f"Genera {cantidad_fc} flashcards sobre '{tema_fc}' en JSON válido como una lista "
-                'de objetos con claves "pregunta" y "respuesta". Sin markdown extra.'
-            )
-            raw = generar_texto(prompt_fc, "Itsuki").strip().removeprefix("json").removesuffix("").strip()
-            try:
-                st.session_state.flashcards = json.loads(raw)
-            except Exception:
-                st.error("No se pudo parsear el JSON; aquí tienes la salida:")
-                st.write(raw)
-
-    for i, card in enumerate(st.session_state.flashcards, start=1):
-        with st.expander(f"Tarjeta {i}: {card.get('pregunta', '')}"):
-            st.write(card.get("respuesta", ""))
-
-# 6) EXÁMENES
-with tab_exam:
-    st.subheader("Simulador de examen")
-    tema_ex = st.text_input("Tema del examen:")
-    num_preg = st.slider("Número de preguntas", 3, 10, 5)
-    if st.button("Generar examen"):
-        if tema_ex.strip():
-            prompt_ex = (
-                f"Crea un examen de {num_preg} preguntas de opción múltiple sobre '{tema_ex}' "
-                'en JSON válido: lista con "pregunta", "opciones" (4 textos) y "correcta" (índice 0-3). '
-                "Sin markdown extra."
-            )
-            raw = generar_texto(prompt_ex, "Nino").strip().removeprefix("json").removesuffix("").strip()
-            try:
-                st.session_state.examen = json.loads(raw)
-                st.session_state.respuestas_examen = {}
-            except Exception:
-                st.error("No se pudo parsear el JSON del examen.")
-
-    if st.session_state.examen:
-        for idx, q in enumerate(st.session_state.examen):
-            st.markdown(f"*{idx + 1}. {q['pregunta']}*")
-            sel = st.radio(
-                "Elige una opción:",
-                q["opciones"],
-                key=f"exam_q_{idx}",
-                index=None,
-            )
-            if sel is not None:
-                st.session_state.respuestas_examen[idx] = q["opciones"].index(sel)
-
-        if st.button("Calificar examen", type="primary"):
-            aciertos = sum(
-                1
-                for idx, q in enumerate(st.session_state.examen)
-                if st.session_state.respuestas_examen.get(idx) == q.get("correcta")
-            )
-            st.success(f"Calificación: {aciertos} / {len(st.session_state.examen)}")
+            mostrada = False
+            for parte in res.candidates[0].content.parts:
+                if getattr(parte, "inline_data", None):
+                    img = Image.open(io.BytesIO(parte.inline_data.data))
+                    st.image(img, caption=prompt_img)
+                    mostrada = True
+            if not mostrada:
+                st.info("No se recibió ninguna imagen en la respuesta.")
+        except Exception as e:
+            texto_err = str(e)
+            if "429" in texto_err or "RESOURCE_EXHAUSTED" in texto_err:
+                st.warning(
+                    "Límite de cuota de imágenes alcanzado en el nivel gratuito; el chat sigue activo."
+                )
+            else:
+                st.error(f"Error al generar la imagen: {texto_err}")
